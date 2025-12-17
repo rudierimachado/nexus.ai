@@ -46,14 +46,6 @@ def train_mode(args):
     if args.test_prompt:
         trainer.test_generation(args.test_prompt)
 
-def agent_mode(args):
-    """Modo agente (chat interativo) - DESABILITADO"""
-    print("\n🚫 Chat no terminal desabilitado")
-    print("Use apenas a interface Web:")
-    print("  python main.py web")
-    print("Depois acesse: http://localhost:5000/chat")
-    sys.exit(1)
-
 def web_mode(args):
     """Inicia a interface Web (Flask)"""
     from web.app import app
@@ -66,33 +58,6 @@ def web_mode(args):
     print(f"🌐 Acesse: http://localhost:{port}")
     print("   - /chat → Conversar")
     app.run(debug=debug, host=host, port=port)
-
-def print_help():
-    """Imprime ajuda"""
-    help_text = """
-📖 AJUDA - CodeMind Agent
-
-COMANDOS:
-  /help              Mostra esta ajuda
-  /stats             Estatísticas do sistema
-  /analyze           Analisa código (cola código interativamente)
-  /feedback [sim/não] Dá feedback sobre última resposta
-  /save              Salva estado atual
-  /exit              Sai do programa
-
-EXEMPLOS DE USO:
-  "Crie uma função para ordenar uma lista"
-  "Explique o que é recursão"
-  "Como corrigir erro de index out of range?"
-  "Otimize este código: [código]"
-  
-DICAS:
-  - Seja específico nas perguntas
-  - Use feedback para melhorar o sistema
-  - O agente aprende com cada interação
-  - Salve o estado regularmente
-"""
-    print(help_text)
 
 def prepare_data_mode(args):
     """Modo de preparação de dados"""
@@ -172,10 +137,6 @@ Exemplos:
     train_parser.add_argument('--test-prompt', type=str,
                              help='Prompt para testar geração após treino')
     
-    # Agent mode
-    agent_parser = subparsers.add_parser('agent', help='(DESABILITADO) Chat interativo via terminal')
-    agent_parser.add_argument('--debug', action='store_true', help='Modo debug')
-
     # Web mode
     web_parser = subparsers.add_parser('web', help='Iniciar interface Web (Flask)')
     web_parser.add_argument('--host', type=str, default='0.0.0.0', help='Host para bind (default: 0.0.0.0)')
@@ -202,8 +163,6 @@ Exemplos:
     # Executa modo
     if args.mode == 'train':
         train_mode(args)
-    elif args.mode == 'agent':
-        agent_mode(args)
     elif args.mode == 'web':
         web_mode(args)
     elif args.mode == 'prepare':

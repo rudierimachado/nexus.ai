@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeMind - Self-Training</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="min-h-screen text-white" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);">
+    <div class="container mx-auto px-4 py-8">
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-4xl font-bold mb-2">
+                    <i class="fas fa-rotate text-indigo-400"></i> Self-Training
+                </h1>
+                <p class="text-gray-400">Monitoramento do auto-treino</p>
+            </div>
+            <div class="flex gap-3">
+                <a href="/chat" class="bg-purple-600 hover:bg-purple-700 px-5 py-3 rounded-lg font-semibold transition flex items-center gap-2">
+                    <i class="fas fa-comments"></i> Chat
+                </a>
+                <a href="/" class="bg-slate-700 hover:bg-slate-600 px-5 py-3 rounded-lg font-semibold transition flex items-center gap-2">
+                    <i class="fas fa-home"></i> Home
+                </a>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 gap-6">
+            <div>
+                <div class="rounded-xl p-6" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold"><i class="fas fa-gauge-high mr-2"></i>Status</h2>
+                        <span id="st_enabled" class="text-sm px-3 py-1 rounded-full bg-emerald-700">ativo</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs">Gerados</div>
+                            <div id="st_generated" class="text-2xl font-bold">0</div>
+                        </div>
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs">Validados</div>
+                            <div id="st_validated" class="text-2xl font-bold">0</div>
+                        </div>
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs">Aceitos</div>
+                            <div id="st_accepted" class="text-2xl font-bold">0</div>
+                        </div>
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs">Rejeitados</div>
+                            <div id="st_rejected" class="text-2xl font-bold">0</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs">Threshold atual</div>
+                            <div id="st_threshold" class="text-xl font-semibold">0.00</div>
+                        </div>
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs">Step atual</div>
+                            <div id="st_step" class="text-xl font-semibold">0</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                        <div class="text-gray-400 text-xs mb-1">Fila</div>
+                        <div class="flex gap-4">
+                            <div><span class="text-gray-400">accepted</span> <span id="q_accepted" class="font-semibold">0</span></div>
+                            <div><span class="text-gray-400">validate</span> <span id="q_validate" class="font-semibold">0</span></div>
+                        </div>
+                        <div class="mt-2 text-xs text-red-300" id="st_error"></div>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs mb-2">Aceitos por tarefa</div>
+                            <pre id="st_by_task" class="text-xs whitespace-pre-wrap text-gray-200"></pre>
+                        </div>
+                        <div class="rounded-lg p-4" style="background: rgba(0,0,0,0.25);">
+                            <div class="text-gray-400 text-xs mb-2">Rejeições (motivos)</div>
+                            <pre id="st_reasons" class="text-xs whitespace-pre-wrap text-gray-200"></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+async function fetchStatus() {
+    const r = await fetch('/api/selftrain_status');
+    return await r.json();
+}
+
+function prettyDict(d) {
+    try {
+        const keys = Object.keys(d || {}).sort();
+        let out = '';
+        for (const k of keys) {
+            out += `${k}: ${d[k]}\n`;
+        }
+        return out || '(vazio)';
+    } catch(e) {
+        return '(erro)';
+    }
+}
+
+function setVal(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+}
+
+async function refresh() {
+    try {
+        const st = await fetchStatus();
+        const enabled = !!st.enabled;
+        const badge = document.getElementById('st_enabled');
+        badge.textContent = enabled ? 'ativo' : 'inativo';
+        badge.className = enabled ? 'text-sm px-3 py-1 rounded-full bg-emerald-700' : 'text-sm px-3 py-1 rounded-full bg-slate-700';
+
+        const s = st.stats || {};
+        setVal('st_generated', s.generated ?? 0);
+        setVal('st_validated', s.validated ?? 0);
+        setVal('st_accepted', s.accepted ?? 0);
+        setVal('st_rejected', s.rejected ?? 0);
+        setVal('st_threshold', (s.current_threshold ?? 0).toFixed ? (s.current_threshold).toFixed(3) : (s.current_threshold ?? 0));
+        setVal('st_step', s.current_step ?? 0);
+        setVal('st_error', s.last_error ?? '');
+
+        const q = st.queues || {};
+        setVal('q_accepted', q.accepted ?? 0);
+        setVal('q_validate', q.validate ?? 0);
+
+        setVal('st_by_task', prettyDict(s.accepted_by_task));
+        setVal('st_reasons', prettyDict(s.rejected_by_reason));
+
+    } catch (e) {
+        setVal('st_error', String(e));
+    }
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

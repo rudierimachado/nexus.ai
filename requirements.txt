@@ -1,0 +1,16 @@
+# CodeMind - Dependências Mínimas
+
+# Apenas para tokenizer BPE
+regex
+
+# Apenas para visualização (opcional)
+matplotlib
+
+# Apenas se usar C extensions (opcional)
+# cython
+
+# Sistema
+pyyaml
+
+# Web Interface
+flask

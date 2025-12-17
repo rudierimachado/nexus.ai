@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeMind - Auto-Treino</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glow {
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
+        }
+        .log-container {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+        }
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h1 class="text-5xl font-bold mb-2">
+                    <i class="fas fa-brain text-indigo-400"></i> CodeMind
+                </h1>
+                <p class="text-gray-400 text-lg">Sistema de Auto-Treino de IA para Programação</p>
+            </div>
+            <div class="flex gap-3">
+                <a href="/chat" class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-lg font-semibold transition flex items-center gap-2">
+                    <i class="fas fa-comments"></i> Chat
+                </a>
+                <a href="/self_training" class="bg-indigo-500 hover:bg-indigo-600 px-6 py-3 rounded-lg font-semibold transition flex items-center gap-2">
+                    <i class="fas fa-rotate"></i> Self-Training
+                </a>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Coluna 1: Adicionar Repositórios -->
+            <div class="lg:col-span-2">
+                <!-- Form para adicionar repo -->
+                <div class="card rounded-xl p-6 mb-6">
+                    <h2 class="text-xl font-semibold mb-4">
+                        <i class="fab fa-github mr-2"></i>Adicionar Repositório
+                    </h2>
+                    <form id="addRepoForm" class="flex gap-3">
+                        <input type="text" 
+                               id="repoUrl" 
+                               name="repo_url"
+                               placeholder="https://github.com/usuario/repositorio"
+                               class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-indigo-500 transition">
+                        <button type="submit" 
+                                class="bg-indigo-600 hover:bg-indigo-700 px-6 py-3 rounded-lg font-semibold transition flex items-center gap-2">
+                            <i class="fas fa-plus"></i> Adicionar
+                        </button>
+                    </form>
+                    <p class="text-gray-500 text-sm mt-2">
+                        <i class="fas fa-info-circle"></i> Suporta GitHub, GitLab e Bitbucket
+                    </p>
+                </div>
+
+                <!-- Lista de Repositórios -->
+                <div class="card rounded-xl p-6">
+                    <h2 class="text-xl font-semibold mb-4">
+                        <i class="fas fa-folder-open mr-2"></i>Repositórios ({{ repositories|length }})
+                    </h2>
+                    
+                    <div id="repoList" class="space-y-3">
+                        {% if repositories %}
+                            {% for repo in repositories %}
+                            <div class="bg-gray-800/50 rounded-lg p-4 flex items-center justify-between" data-repo="{{ repo.name }}">
+                                <div class="flex items-center gap-4">
+                                    <input type="checkbox" 
+                                           class="repo-toggle w-5 h-5 rounded"
+                                           data-repo="{{ repo.name }}"
+                                           {% if repo.enabled %}checked{% endif %}>
+                                    <div>
+                                        <h3 class="font-semibold">{{ repo.name }}</h3>
+                                        <p class="text-gray-400 text-sm">
+                                            <i class="fas fa-file-code"></i> {{ repo.files_count }} arquivos
+                                            <span class="mx-2">•</span>
+                                            <a href="{{ repo.url }}" target="_blank" class="text-indigo-400 hover:underline">
+                                                <i class="fas fa-external-link-alt"></i> Ver no GitHub
+                                            </a>
+                                        </p>
+                                    </div>
+                                </div>
+                                <button class="remove-repo text-red-400 hover:text-red-300 p-2" data-repo="{{ repo.name }}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center text-gray-500 py-8">
+                                <i class="fas fa-inbox text-4xl mb-3"></i>
+                                <p>Nenhum repositório adicionado</p>
+                                <p class="text-sm">Adicione repositórios para começar o treino</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coluna 2: Controle de Treino -->
+            <div class="space-y-6">
+                <!-- Status do Treino -->
+                <div class="card rounded-xl p-6 glow">
+                    <h2 class="text-xl font-semibold mb-4">
+                        <i class="fas fa-cog mr-2"></i>Controle de Treino
+                    </h2>
+                    
+                    <!-- Status Indicator -->
+                    <div id="statusIndicator" class="mb-4 p-3 rounded-lg bg-gray-800/50">
+                        <div class="flex items-center gap-3">
+                            <span id="statusDot" class="w-3 h-3 rounded-full bg-gray-500"></span>
+                            <span id="statusText" class="font-medium">Aguardando</span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Progresso</span>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="h-3 bg-gray-800 rounded-full overflow-hidden">
+                            <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Config -->
+                    <form id="trainingForm" class="space-y-4">
+                        <input type="hidden" name="model_size" value="code">
+                        <div class="bg-gray-800/50 p-3 rounded-lg text-sm">
+                            <p class="text-gray-400">Modelo</p>
+                            <p class="font-semibold">code (padrão - velocidade + raciocínio)</p>
+                        </div>
+                        <div class="bg-gray-800/50 p-3 rounded-lg text-sm">
+                            <p class="text-gray-400">Treino</p>
+                            <p class="font-semibold">Automático (repo por repo + docs + relatório)</p>
+                        </div>
+                        
+                        <div class="flex gap-2">
+                            <button type="submit" id="startBtn"
+                                    class="flex-1 bg-green-600 hover:bg-green-700 px-4 py-3 rounded-lg font-semibold transition">
+                                <i class="fas fa-play mr-2"></i>Iniciar Treino
+                            </button>
+                            <button type="button" id="stopBtn"
+                                    class="bg-red-600 hover:bg-red-700 px-4 py-3 rounded-lg font-semibold transition disabled:opacity-50"
+                                    disabled>
+                                <i class="fas fa-stop"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card rounded-xl p-6">
+                    <h2 class="text-xl font-semibold mb-4">
+                        <i class="fas fa-list-ol mr-2"></i>Sequência do Treino
+                    </h2>
+                    <div id="trainSeqList" class="text-sm space-y-2 text-gray-200">
+                        <p class="text-gray-500">Carregando...</p>
+                    </div>
+                </div>
+
+                <!-- Logs -->
+                <div class="card rounded-xl p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold">
+                            <i class="fas fa-terminal mr-2"></i>Logs
+                        </h2>
+                        <button id="clearLogs" class="text-gray-400 hover:text-white text-sm">
+                            <i class="fas fa-eraser"></i> Limpar
+                        </button>
+                    </div>
+                    <div id="logContainer" class="log-container bg-gray-900 rounded-lg p-4 h-64 overflow-y-auto">
+                        <p class="text-gray-500">Aguardando ações...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center text-gray-500 mt-10">
+            <p>CodeMind v1.0 - Sistema de IA para Programação</p>
+        </footer>
+    </div>
+
+    <script id="initialTrainingState" type="application/json">{{ training_state|tojson }}</script>
+    <script>
+        // Estado
+        let isTraining = false;
+        let pollInterval = null;
+
+        // Elementos
+        const repoForm = document.getElementById('addRepoForm');
+        const trainingForm = document.getElementById('trainingForm');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const logContainer = document.getElementById('logContainer');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const progressBar = document.getElementById('progressBar');
+        const progressPercent = document.getElementById('progressPercent');
+        const currentEpoch = null;
+        const currentLoss = null;
+        const trainSeqList = document.getElementById('trainSeqList');
+
+        async function refreshTrainingSequence() {
+            if (!trainSeqList) return;
+            try {
+                const r = await fetch('/api/repositories');
+                const j = await r.json();
+                const seq = (j && j.training_sequence) ? j.training_sequence : [];
+                const all = (j && j.repositories) ? j.repositories : [];
+
+                trainSeqList.innerHTML = '';
+
+                if (!seq || seq.length === 0) {
+                    const p = document.createElement('p');
+                    p.className = 'text-gray-500';
+                    p.textContent = 'Nenhum repositório válido para treino (ative e garanta que esteja clonado).';
+                    trainSeqList.appendChild(p);
+                    return;
+                }
+
+                seq.forEach((it, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-gray-800/40 rounded-lg px-3 py-2';
+
+                    const left = document.createElement('div');
+                    left.className = 'flex items-center gap-3';
+
+                    const n = document.createElement('span');
+                    n.className = 'text-xs px-2 py-1 rounded bg-gray-700 text-gray-200';
+                    n.textContent = String(idx + 1);
+
+                    const name = document.createElement('span');
+                    name.className = 'font-semibold';
+                    name.textContent = String(it.name || '—');
+
+                    left.appendChild(n);
+                    left.appendChild(name);
+
+                    const right = document.createElement('div');
+                    right.className = 'text-xs text-gray-400';
+                    right.textContent = 'ok';
+
+                    row.appendChild(left);
+                    row.appendChild(right);
+                    trainSeqList.appendChild(row);
+                });
+
+                try {
+                    const ignored = (all || []).filter(x => !(x && x.enabled && x.exists));
+                    if (ignored.length) {
+                        const p = document.createElement('p');
+                        p.className = 'text-xs text-gray-500 mt-3';
+                        p.textContent = `Ignorados: ${ignored.length} (desativados ou não clonados)`;
+                        trainSeqList.appendChild(p);
+                    }
+                } catch {
+                }
+            } catch {
+                trainSeqList.innerHTML = '<p class="text-gray-500">Erro ao carregar sequência.</p>';
+            }
+        }
+
+        // Adicionar repositório
+        repoForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(repoForm);
+            
+            try {
+                const btn = repoForm.querySelector('button');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Clonando...';
+                
+                const response = await fetch('/add_repo', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    addLog('✓ ' + data.message);
+                    location.reload();
+                } else {
+                    addLog('❌ ' + data.error);
+                    alert(data.error);
+                }
+            } catch (err) {
+                addLog('❌ Erro de conexão');
+            } finally {
+                const btn = repoForm.querySelector('button');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-plus"></i> Adicionar';
+            }
+        });
+
+        // Remover repositório
+        document.querySelectorAll('.remove-repo').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const repoName = btn.dataset.repo;
+                if (confirm(`Remover repositório ${repoName}?`)) {
+                    await fetch(`/remove_repo/${repoName}`, { method: 'POST' });
+                    location.reload();
+                }
+            });
+        });
+
+        // Toggle repositório
+        document.querySelectorAll('.repo-toggle').forEach(checkbox => {
+            checkbox.addEventListener('change', async () => {
+                const repoName = checkbox.dataset.repo;
+                await fetch(`/toggle_repo/${repoName}`, { method: 'POST' });
+                refreshTrainingSequence();
+            });
+        });
+
+        // Iniciar treino
+        trainingForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (isTraining) return;
+            
+            const formData = new FormData(trainingForm);
+            
+            try {
+                const response = await fetch('/start_training', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    isTraining = true;
+                    startPolling();
+                    updateUI('training');
+                } else {
+                    alert(data.error);
+                }
+            } catch (err) {
+                addLog('❌ Erro ao iniciar treino');
+            }
+        });
+
+        // Parar treino
+        stopBtn.addEventListener('click', async () => {
+            await fetch('/stop_training', { method: 'POST' });
+            addLog('⏹ Parando treino...');
+        });
+
+        // Limpar logs
+        document.getElementById('clearLogs').addEventListener('click', async () => {
+            await fetch('/clear_logs', { method: 'POST' });
+            logContainer.innerHTML = '<p class="text-gray-500">Logs limpos</p>';
+        });
+
+        // Polling de status
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(fetchStatus, 1000);
+        }
+
+        async function fetchStatus() {
+            try {
+                const response = await fetch('/training_status');
+                const state = await response.json();
+                
+                // Atualiza UI
+                progressBar.style.width = state.progress + '%';
+                progressPercent.textContent = state.progress + '%';
+                
+                // Status
+                updateUI(state.status);
+                
+                // Logs
+                if (state.logs && state.logs.length > 0) {
+                    logContainer.innerHTML = state.logs.map(log => 
+                        `<p class="text-green-400">${log}</p>`
+                    ).join('');
+                    logContainer.scrollTop = logContainer.scrollHeight;
+                }
+                
+                // Para polling se não está treinando
+                if (!state.is_training && isTraining) {
+                    isTraining = false;
+                    clearInterval(pollInterval);
+                }
+            } catch (err) {
+                console.error('Erro ao buscar status:', err);
+            }
+        }
+
+        function updateUI(status) {
+            const statusConfig = {
+                'idle': { color: 'bg-gray-500', text: 'Aguardando', btnEnabled: true },
+                'preparing': { color: 'bg-yellow-500 pulse', text: 'Preparando dados...', btnEnabled: false },
+                'training': { color: 'bg-green-500 pulse', text: 'Treinando...', btnEnabled: false },
+                'stopping': { color: 'bg-orange-500', text: 'Parando...', btnEnabled: false },
+                'completed': { color: 'bg-blue-500', text: 'Concluído!', btnEnabled: true },
+                'error': { color: 'bg-red-500', text: 'Erro', btnEnabled: true }
+            };
+            
+            const config = statusConfig[status] || statusConfig['idle'];
+            statusDot.className = `w-3 h-3 rounded-full ${config.color}`;
+            statusText.textContent = config.text;
+            startBtn.disabled = !config.btnEnabled;
+            stopBtn.disabled = config.btnEnabled;
+        }
+
+        function addLog(message) {
+            const p = document.createElement('p');
+            p.className = 'text-green-400';
+            p.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logContainer.appendChild(p);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        // Inicia polling se já estava treinando
+        const initialTrainingState = JSON.parse(document.getElementById('initialTrainingState').textContent || '{}');
+        const wasTraining = !!initialTrainingState.is_training;
+        const initialStatus = initialTrainingState.status || 'idle';
+        if (wasTraining) {
+            isTraining = true;
+            startPolling();
+            updateUI(initialStatus);
+        }
+
+        refreshTrainingSequence();
+    </script>
+</body>
+</html>

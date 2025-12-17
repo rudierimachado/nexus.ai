@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeMind - Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 50%, #0d1b2a 100%);
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .msg-user {
+            background: rgba(59, 130, 246, 0.18);
+            border: 1px solid rgba(59, 130, 246, 0.25);
+        }
+        .msg-ai {
+            background: rgba(168, 85, 247, 0.16);
+            border: 1px solid rgba(168, 85, 247, 0.25);
+        }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+        .typing span { animation: blink 1.4s infinite both; }
+        .typing span:nth-child(2) { animation-delay: 0.2s; }
+        .typing span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink { 0%,80%,100% { opacity: 0; } 40% { opacity: 1; } }
+        pre { white-space: pre-wrap; word-wrap: break-word; }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen text-white">
+    <div class="container mx-auto px-4 py-6">
+        <header class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-3xl font-bold"><i class="fas fa-comments text-purple-400"></i> Chat</h1>
+                <p class="text-gray-400">Teste a IA como agente de programação</p>
+            </div>
+            <div class="flex gap-3">
+                <a href="/self_training" class="bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg transition">
+                    <i class="fas fa-rotate mr-2"></i>Self-Training
+                </a>
+                <a href="/" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg transition">
+                    <i class="fas fa-home mr-2"></i>Home
+                </a>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card rounded-xl p-4 lg:col-span-1">
+                <h2 class="text-lg font-semibold mb-3"><i class="fas fa-sliders mr-2 text-gray-300"></i>Modo</h2>
+                <div class="space-y-3 text-sm">
+                    <div class="bg-gray-800/40 rounded-lg p-3">
+                        <p class="text-gray-400">Modelo</p>
+                        <p class="font-semibold">code (fixo)</p>
+                    </div>
+                    <div class="bg-gray-800/40 rounded-lg p-3">
+                        <div class="flex items-center justify-between">
+                            <p class="text-gray-400">Self-Training</p>
+                            <span id="selftrainBadge" class="text-xs px-2 py-1 rounded-full bg-gray-700">desconhecido</span>
+                        </div>
+                    </div>
+                    <div class="bg-gray-800/40 rounded-lg p-3">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input id="learnToggle" type="checkbox" class="accent-purple-500" checked />
+                            <span class="text-gray-200">Aprender com esta conversa</span>
+                        </label>
+                        <p class="text-xs text-gray-500 mt-2">Salva pares User→Assistant e injeta no treino quando ativo.</p>
+                    </div>
+                    <div class="bg-gray-800/40 rounded-lg p-3">
+                        <p class="text-gray-400">Dica</p>
+                        <p class="text-gray-200">Peça: "gere o código", "explique", "corrija", "escreva testes".</p>
+                    </div>
+                    <button id="clearBtn" class="w-full bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded-lg transition">
+                        <i class="fas fa-trash mr-2"></i>Limpar conversa
+                    </button>
+                    <button id="resetBrainBtn" class="w-full bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                        <i class="fas fa-eraser mr-2"></i>Resetar memória
+                    </button>
+                </div>
+            </div>
+
+            <div class="card rounded-xl p-4 lg:col-span-2 flex flex-col" style="height: calc(100vh - 140px); min-height: 520px;">
+                <div id="messages" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
+
+                <div class="mt-4">
+                    <form id="chatForm" class="flex gap-2">
+                        <textarea id="chatInput" rows="2" class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 focus:outline-none focus:border-purple-500 resize-none" placeholder="Digite uma pergunta de programação..."></textarea>
+                        <button id="sendBtn" type="submit" class="bg-purple-600 hover:bg-purple-700 px-5 py-3 rounded-lg font-semibold transition">
+                            <i class="fas fa-paper-plane mr-2"></i>Enviar
+                        </button>
+                    </form>
+                    <div class="flex items-center justify-between mt-2">
+                        <p class="text-xs text-gray-500">Enter envia. Shift+Enter quebra linha.</p>
+                        <span id="learnedBadge" class="text-xs px-2 py-1 rounded-full bg-emerald-700 hidden">aprendeu</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const messagesEl = document.getElementById('messages');
+        const formEl = document.getElementById('chatForm');
+        const inputEl = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const resetBrainBtn = document.getElementById('resetBrainBtn');
+        const learnedBadge = document.getElementById('learnedBadge');
+        const learnToggle = document.getElementById('learnToggle');
+        const selftrainBadge = document.getElementById('selftrainBadge');
+
+        let history = [];
+        let lastUserMessage = '';
+
+        async function sendChatFeedback(rating, userText, assistantText) {
+            try {
+                const r = await fetch('/api/chat_feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rating, user: userText || '', assistant: assistantText || '' })
+                });
+                await r.json().catch(() => null);
+            } catch {
+                return;
+            }
+        }
+
+        function _makeCodeBlock(codeText) {
+            const wrap = document.createElement('div');
+            wrap.className = 'rounded-lg p-3 bg-gray-900/60 border border-gray-700';
+
+            const top = document.createElement('div');
+            top.className = 'flex justify-between items-center mb-2';
+
+            const label = document.createElement('div');
+            label.className = 'text-xs text-gray-400 mono';
+            label.textContent = 'código';
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'text-xs px-2 py-1 rounded bg-gray-700 hover:bg-gray-600 transition';
+            btn.innerHTML = '<i class="fas fa-copy mr-1"></i>copiar';
+            btn.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(codeText);
+                    btn.textContent = 'copiado';
+                    setTimeout(() => { btn.innerHTML = '<i class="fas fa-copy mr-1"></i>copiar'; }, 1200);
+                } catch {
+                    btn.textContent = 'falhou';
+                    setTimeout(() => { btn.innerHTML = '<i class="fas fa-copy mr-1"></i>copiar'; }, 1200);
+                }
+            });
+
+            top.appendChild(label);
+            top.appendChild(btn);
+
+            const pre = document.createElement('pre');
+            pre.className = 'mono text-sm text-gray-100 overflow-x-auto';
+            pre.textContent = codeText;
+
+            wrap.appendChild(top);
+            wrap.appendChild(pre);
+            return wrap;
+        }
+
+        function _renderContent(container, content) {
+            const text = String(content || '');
+            if (!text.includes('```')) {
+                const body = document.createElement('div');
+                body.className = 'text-sm text-gray-100 whitespace-pre-wrap';
+                body.textContent = text;
+                container.appendChild(body);
+                return;
+            }
+
+            const parts = text.split('```');
+            for (let i = 0; i < parts.length; i++) {
+                const chunk = parts[i];
+                if (!chunk) continue;
+                if (i % 2 === 0) {
+                    const body = document.createElement('div');
+                    body.className = 'text-sm text-gray-100 whitespace-pre-wrap';
+                    body.textContent = chunk.trim();
+                    if (body.textContent) container.appendChild(body);
+                } else {
+                    let code = chunk.trim();
+                    if (code.toLowerCase().startsWith('python')) {
+                        code = code.slice('python'.length).trim();
+                    }
+                    if (code) container.appendChild(_makeCodeBlock(code));
+                }
+            }
+        }
+
+        function addMessage(role, content, opts = {}) {
+            const wrap = document.createElement('div');
+            const isUser = role === 'user';
+            wrap.className = `rounded-lg p-3 ${isUser ? 'msg-user' : 'msg-ai'}`;
+
+            const header = document.createElement('div');
+            header.className = 'text-xs text-gray-300 mb-2 flex items-center gap-2';
+            header.innerHTML = isUser
+                ? '<i class="fas fa-user"></i><span>Você</span>'
+                : '<i class="fas fa-robot"></i><span>CodeMind</span>';
+
+            const body = document.createElement('div');
+            body.className = 'space-y-3';
+            _renderContent(body, content);
+
+            if (!isUser) {
+                const actions = document.createElement('div');
+                actions.className = 'mt-3 flex items-center gap-2 text-xs';
+
+                const up = document.createElement('button');
+                up.type = 'button';
+                up.className = 'px-2 py-1 rounded bg-emerald-700/70 hover:bg-emerald-700 transition';
+                up.innerHTML = '<i class="fas fa-thumbs-up mr-1"></i>bom';
+                up.addEventListener('click', async () => {
+                    up.disabled = true;
+                    down.disabled = true;
+                    await sendChatFeedback('up', opts.userText || lastUserMessage, String(content || ''));
+                });
+
+                const down = document.createElement('button');
+                down.type = 'button';
+                down.className = 'px-2 py-1 rounded bg-red-700/60 hover:bg-red-700 transition';
+                down.innerHTML = '<i class="fas fa-thumbs-down mr-1"></i>ruim';
+                down.addEventListener('click', async () => {
+                    up.disabled = true;
+                    down.disabled = true;
+                    await sendChatFeedback('down', opts.userText || lastUserMessage, String(content || ''));
+                });
+
+                actions.appendChild(up);
+                actions.appendChild(down);
+                wrap.appendChild(actions);
+            }
+
+            wrap.appendChild(header);
+            wrap.appendChild(body);
+            messagesEl.appendChild(wrap);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        async function refreshSelfTrain() {
+            try {
+                const r = await fetch('/api/selftrain_status');
+                const j = await r.json();
+                const on = !!j.enabled;
+                selftrainBadge.textContent = on ? 'ativo' : 'inativo';
+                selftrainBadge.className = on ? 'text-xs px-2 py-1 rounded-full bg-emerald-700' : 'text-xs px-2 py-1 rounded-full bg-gray-700';
+            } catch {
+                selftrainBadge.textContent = 'erro';
+                selftrainBadge.className = 'text-xs px-2 py-1 rounded-full bg-red-700';
+            }
+        }
+
+        function addTyping() {
+            const wrap = document.createElement('div');
+            wrap.id = 'typing';
+            wrap.className = 'rounded-lg p-3 msg-ai';
+            wrap.innerHTML = `
+                <div class="text-xs text-gray-300 mb-2 flex items-center gap-2"><i class="fas fa-robot"></i><span>CodeMind</span></div>
+                <div class="typing text-purple-300"><span>●</span><span>●</span><span>●</span> pensando...</div>
+            `;
+            messagesEl.appendChild(wrap);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function removeTyping() {
+            const el = document.getElementById('typing');
+            if (el) el.remove();
+        }
+
+        function saveLocal() {
+            localStorage.setItem('codemind_chat_history', JSON.stringify(history));
+        }
+
+        function loadLocal() {
+            const raw = localStorage.getItem('codemind_chat_history');
+            if (!raw) return;
+            try {
+                history = JSON.parse(raw) || [];
+            } catch { history = []; }
+
+            for (const t of history) {
+                if (t && t.role && t.content) addMessage(t.role, t.content);
+            }
+        }
+
+        clearBtn.addEventListener('click', () => {
+            history = [];
+            saveLocal();
+            messagesEl.innerHTML = '';
+        });
+
+        resetBrainBtn.addEventListener('click', async () => {
+            try {
+                resetBrainBtn.disabled = true;
+                await fetch('/api/chat_brain_reset', { method: 'POST' });
+            } catch {
+            } finally {
+                history = [];
+                saveLocal();
+                messagesEl.innerHTML = '';
+                addMessage('assistant', 'Memória resetada. Agora me diga o que você quer programar.');
+                resetBrainBtn.disabled = false;
+            }
+        });
+
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+            }
+        });
+
+        formEl.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = (inputEl.value || '').trim();
+            if (!msg) return;
+
+            inputEl.value = '';
+            addMessage('user', msg);
+            history.push({ role: 'user', content: msg });
+            lastUserMessage = msg;
+            saveLocal();
+
+            sendBtn.disabled = true;
+            addTyping();
+
+            try {
+                const resp = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg, history, learn: !!learnToggle.checked })
+                });
+                const data = await resp.json();
+                removeTyping();
+
+                if (data.error) {
+                    addMessage('assistant', 'Erro: ' + data.error);
+                    history.push({ role: 'assistant', content: 'Erro: ' + data.error });
+                } else {
+                    const answer = data.response || '';
+                    addMessage('assistant', answer, { userText: msg });
+                    history.push({ role: 'assistant', content: answer });
+
+                    if (data.learned) {
+                        learnedBadge.classList.remove('hidden');
+                        setTimeout(() => learnedBadge.classList.add('hidden'), 1200);
+                    }
+                    if (typeof data.selftrain_active !== 'undefined') {
+                        const on = !!data.selftrain_active;
+                        selftrainBadge.textContent = on ? 'ativo' : 'inativo';
+                        selftrainBadge.className = on ? 'text-xs px-2 py-1 rounded-full bg-emerald-700' : 'text-xs px-2 py-1 rounded-full bg-gray-700';
+                    }
+                }
+                saveLocal();
+            } catch (err) {
+                removeTyping();
+                addMessage('assistant', 'Erro de conexão: ' + err.message);
+                history.push({ role: 'assistant', content: 'Erro de conexão: ' + err.message });
+                saveLocal();
+            } finally {
+                sendBtn.disabled = false;
+                inputEl.focus();
+            }
+        });
+
+        loadLocal();
+        if (history.length === 0) {
+            addMessage('assistant', 'Me diga o que você quer programar. Ex: "crie uma função que faz X" ou "corrija este código".');
+        }
+        inputEl.focus();
+        refreshSelfTrain();
+        setInterval(refreshSelfTrain, 5000);
+    </script>
+</body>
+</html>
